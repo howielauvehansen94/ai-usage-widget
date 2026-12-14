@@ -1,6 +1,6 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
-import "ProviderTheme.js" as ProviderTheme
+import org.kde.ksvg as KSvg
 
 Rectangle {
     id: icon
@@ -10,14 +10,14 @@ Rectangle {
     implicitWidth: iconSize
     implicitHeight: iconSize
     radius: width / 2
-    color: ProviderTheme.accentColor(providerId)
+    color: Kirigami.Theme.highlightColor
 
-    Image {
+    KSvg.SvgItem {
         anchors.centerIn: parent
         width: parent.width * 0.58
         height: parent.height * 0.58
-        source: Qt.resolvedUrl("../assets/" + icon.providerId + ".svg")
-        fillMode: Image.PreserveAspectFit
-        smooth: true
+        svg: KSvg.Svg {
+            imagePath: Qt.resolvedUrl("../assets/" + icon.providerId + ".svg")
+        }
     }
 }

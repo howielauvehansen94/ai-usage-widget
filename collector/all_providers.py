@@ -10,19 +10,24 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from collector.antigravity import collect as collect_antigravity, resolve_antigravity
 from collector.claude import collect as collect_claude, resolve_claude
 from collector.codex import collect as collect_codex, resolve_codex
+
+PROVIDERS = ("codex", "claude", "antigravity")
 
 
 def collect(skip_remote: bool = False, history_days: int = 30, enabled: set[str] | None = None) -> dict:
     providers = []
     if enabled is None:
-        enabled = {"codex", "claude"}
+        enabled = set(PROVIDERS)
+    agy = resolve_antigravity()
     codex_home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
     claude_home = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
     available = {
         "codex": bool(resolve_codex()),
         "claude": bool(resolve_claude()),
+        "antigravity": bool(agy),
     }
     # A leftover configuration directory is not proof that its CLI is still
     # installed. Only include providers the user can actually run.
@@ -30,6 +35,8 @@ def collect(skip_remote: bool = False, history_days: int = 30, enabled: set[str]
         providers.append(collect_codex(codex_home, skip_remote, history_days))
     if "claude" in enabled and available["claude"]:
         providers.append(collect_claude(claude_home, skip_remote, history_days))
+    if "antigravity" in enabled and agy:
+        providers.append(collect_antigravity(agy, skip_remote))
     return {
         "schemaVersion": 1,
         "updatedAt": datetime.now(timezone.utc).isoformat(),
@@ -43,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--local-only", action="store_true")
     parser.add_argument("--history-days", type=int, default=30)
     parser.add_argument("--pretty", action="store_true")
-    parser.add_argument("--provider", action="append", choices=("codex", "claude"), dest="providers")
+    parser.add_argument("--provider", action="append", choices=PROVIDERS, dest="providers")
     args = parser.parse_args(argv)
     result = collect(args.local_only, max(7, args.history_days), set(args.providers) if args.providers else None)
     json.dump(result, sys.stdout, indent=2 if args.pretty else None, separators=None if args.pretty else (",", ":"))

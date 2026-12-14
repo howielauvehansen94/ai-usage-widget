@@ -1,7 +1,6 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents
-import "ProviderTheme.js" as ProviderTheme
 import "ProviderLimits.js" as ProviderLimits
 
 Item {
@@ -12,14 +11,13 @@ Item {
     property bool showLabel: true
     property bool popupOpen: false
     property int gaugeSize: Kirigami.Units.iconSizes.medium
-    // 0: first available, 1: short window, 2: weekly
     property int limitPreference: 0
     readonly property var primaryLimit: selectedLimit()
     readonly property real percentage: primaryLimit ? Number(primaryLimit.usedPercent || 0) : -1
-    readonly property color accentColor: ProviderTheme.accentColor(provider ? provider.provider.id : "")
+    readonly property color trackColor: faded(Kirigami.Theme.textColor, selected ? 0.24 : 0.14)
     readonly property color ringColor: percentage >= 90 ? Kirigami.Theme.negativeTextColor
         : percentage >= 75 ? Kirigami.Theme.neutralTextColor
-        : accentColor
+        : Kirigami.Theme.highlightColor
     signal activated()
 
     implicitWidth: gaugeSize
@@ -47,7 +45,7 @@ Item {
             const center = width / 2
             const radius = Math.max(1, center - context.lineWidth)
             context.beginPath()
-            context.strokeStyle = gauge.faded(Kirigami.Theme.textColor, gauge.selected ? 0.24 : 0.14)
+            context.strokeStyle = gauge.trackColor
             context.arc(center, center, radius, 0, Math.PI * 2)
             context.stroke()
             if (gauge.percentage >= 0) {
@@ -68,7 +66,7 @@ Item {
             target: gauge
             function onPercentageChanged() { ring.requestPaint() }
             function onRingColorChanged() { ring.requestPaint() }
-            function onSelectedChanged() { ring.requestPaint() }
+            function onTrackColorChanged() { ring.requestPaint() }
         }
     }
 
@@ -100,7 +98,7 @@ Item {
 
         PlasmaComponents.ToolTip.visible: containsMouse && !gauge.popupOpen
         PlasmaComponents.ToolTip.text: gauge.primaryLimit
-            ? i18n("%1 · %2% used", gauge.provider.provider.name, Math.round(gauge.percentage))
+            ? i18n("%1 · %2 · %3% used", gauge.provider.provider.name, gauge.primaryLimit.label, Math.round(gauge.percentage))
             : i18n("%1: limits unavailable", gauge.provider.provider.name)
     }
 }

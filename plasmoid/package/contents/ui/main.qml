@@ -17,27 +17,13 @@ PlasmoidItem {
     property string lastUpdatedAt: ""
     property int refreshNonce: 0
     property string activeSource: ""
-    readonly property bool anyProviderEnabled: plasmoid.configuration.enableCodex || plasmoid.configuration.enableClaude
+    readonly property bool anyProviderEnabled: plasmoid.configuration.enableCodex
+        || plasmoid.configuration.enableClaude || plasmoid.configuration.enableAntigravity
     readonly property var gaugeLimitPreferences: ({
         codex: plasmoid.configuration.codexGaugeLimit,
-        claude: plasmoid.configuration.claudeGaugeLimit
+        claude: plasmoid.configuration.claudeGaugeLimit,
+        antigravity: plasmoid.configuration.antigravityGaugeLimit
     })
-
-    function compactNumber(value) {
-        const number = Number(value || 0)
-        if (number >= 1000000) return (number / 1000000).toFixed(number >= 10000000 ? 0 : 1).replace(".0", "") + "M"
-        if (number >= 1000) return (number / 1000).toFixed(number >= 10000 ? 0 : 1).replace(".0", "") + "K"
-        return Math.round(number).toLocaleString(Qt.locale(), "f", 0)
-    }
-
-    function resetLabel(value) {
-        if (!value) return ""
-        const seconds = Math.max(0, (new Date(value).getTime() - Date.now()) / 1000)
-        if (seconds < 60) return i18n("resets soon")
-        if (seconds < 3600) return i18np("resets in %1 minute", "resets in %1 minutes", Math.ceil(seconds / 60))
-        if (seconds < 86400) return i18np("resets in %1 hour", "resets in %1 hours", Math.ceil(seconds / 3600))
-        return i18np("resets in %1 day", "resets in %1 days", Math.ceil(seconds / 86400))
-    }
 
     function refresh() {
         if (activeSource) {
@@ -48,7 +34,7 @@ PlasmoidItem {
             providers = []
             selectedIndex = 0
             refreshing = false
-            errorText = i18n("Enable Codex or Claude Code in the widget settings.")
+            errorText = i18n("Enable a provider in the widget settings.")
             return
         }
         refreshing = true
@@ -57,6 +43,7 @@ PlasmoidItem {
         let command = '"' + String(Qt.resolvedUrl("../bin/ai-usage")).replace(/^file:\/\//, "") + '"'
         if (plasmoid.configuration.enableCodex) command += " --provider codex"
         if (plasmoid.configuration.enableClaude) command += " --provider claude"
+        if (plasmoid.configuration.enableAntigravity) command += " --provider antigravity"
         activeSource = command + " #" + refreshNonce
         executable.connectSource(activeSource)
     }
@@ -76,6 +63,7 @@ PlasmoidItem {
             if (result.availableProviders) {
                 plasmoid.configuration.codexDetected = !!result.availableProviders.codex
                 plasmoid.configuration.claudeDetected = !!result.availableProviders.claude
+                plasmoid.configuration.antigravityDetected = !!result.availableProviders.antigravity
             }
             lastUpdatedAt = result.updatedAt || (providers.length > 0 ? providers[0].updatedAt || "" : "")
             if (selectedIndex >= providers.length) selectedIndex = 0
@@ -90,9 +78,7 @@ PlasmoidItem {
     Plasmoid.icon: "utilities-terminal"
     Plasmoid.status: record || errorText ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.PassiveStatus
     toolTipMainText: root.providers.length === 0 ? i18n("AI Usage") : ""
-    toolTipSubText: root.providers.length === 0
-        ? (record ? i18n("%1 tokens today", compactNumber(record.localActivity.daily[record.localActivity.daily.length - 1].tokens)) : errorText)
-        : ""
+    toolTipSubText: root.providers.length === 0 ? errorText : ""
 
     compactRepresentation: Item {
         implicitWidth: row.implicitWidth + Kirigami.Units.smallSpacing * 2
@@ -163,6 +149,7 @@ PlasmoidItem {
         target: plasmoid.configuration
         function onEnableCodexChanged() { configRefreshTimer.restart() }
         function onEnableClaudeChanged() { configRefreshTimer.restart() }
+        function onEnableAntigravityChanged() { configRefreshTimer.restart() }
     }
 
     Component.onCompleted: refresh()

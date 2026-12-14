@@ -6,10 +6,13 @@ Kirigami.FormLayout {
     property alias cfg_refreshMinutes: refresh.value
     property alias cfg_enableCodex: enableCodex.checked
     property alias cfg_enableClaude: enableClaude.checked
+    property alias cfg_enableAntigravity: enableAntigravity.checked
     property alias cfg_codexDetected: codexDetected.value
     property alias cfg_claudeDetected: claudeDetected.value
+    property alias cfg_antigravityDetected: antigravityDetected.value
     property alias cfg_codexGaugeLimit: codexGaugeLimit.currentIndex
     property alias cfg_claudeGaugeLimit: claudeGaugeLimit.currentIndex
+    property alias cfg_antigravityGaugeLimit: antigravityGaugeLimit.currentIndex
 
     Kirigami.Heading {
         text: i18n("Providers")
@@ -27,6 +30,11 @@ Kirigami.FormLayout {
         text: claudeDetected.value ? i18n("Claude Code") : i18n("Claude Code — not detected")
     }
 
+    Controls.CheckBox {
+        id: enableAntigravity
+        text: antigravityDetected.value ? i18n("Google Antigravity") : i18n("Google Antigravity — not detected")
+    }
+
     QtObject {
         id: codexDetected
         property bool value: false
@@ -34,6 +42,11 @@ Kirigami.FormLayout {
 
     QtObject {
         id: claudeDetected
+        property bool value: false
+    }
+
+    QtObject {
+        id: antigravityDetected
         property bool value: false
     }
 
@@ -60,6 +73,18 @@ Kirigami.FormLayout {
             i18n("First available"),
             i18n("Short-window allowance"),
             i18n("Weekly allowance")
+        ]
+    }
+
+    Controls.ComboBox {
+        id: antigravityGaugeLimit
+        Kirigami.FormData.label: i18n("Antigravity allowance:")
+        model: [
+            i18n("Most used"),
+            i18n("Gemini · 5-hour"),
+            i18n("Gemini · Weekly"),
+            i18n("Claude and GPT · 5-hour"),
+            i18n("Claude and GPT · Weekly")
         ]
     }
 

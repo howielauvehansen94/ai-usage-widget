@@ -5,17 +5,29 @@ from collector.all_providers import collect
 
 
 class ProviderSelectionTests(unittest.TestCase):
+    @patch("collector.all_providers.resolve_antigravity", return_value="/usr/bin/agy")
+    @patch("collector.all_providers.collect_antigravity")
     @patch("collector.all_providers.collect_claude", return_value={"provider": {"id": "claude"}})
     @patch("collector.all_providers.collect_codex", return_value={"provider": {"id": "codex"}})
     @patch("collector.all_providers.resolve_codex", return_value="/usr/bin/codex")
     @patch("collector.all_providers.resolve_claude", return_value="/usr/bin/claude")
-    def test_only_enabled_providers_are_collected(self, _resolve_claude, _resolve_codex, codex, claude):
+    def test_only_enabled_providers_are_collected(self, _resolve_claude, _resolve_codex, codex, claude, agy, _resolve_agy):
         result = collect(skip_remote=True, enabled={"claude"})
 
         self.assertEqual([item["provider"]["id"] for item in result["providers"]], ["claude"])
-        self.assertEqual(result["availableProviders"], {"codex": True, "claude": True})
+        self.assertEqual(result["availableProviders"], {"codex": True, "claude": True, "antigravity": True})
         codex.assert_not_called()
         claude.assert_called_once()
+        agy.assert_not_called()
+
+    @patch("collector.all_providers.resolve_antigravity", return_value="/usr/bin/agy")
+    @patch("collector.all_providers.resolve_claude", return_value=None)
+    @patch("collector.all_providers.resolve_codex", return_value=None)
+    def test_antigravity_is_included_by_default(self, _codex, _claude, _agy):
+        result = collect(skip_remote=True)
+
+        self.assertEqual([item["provider"]["id"] for item in result["providers"]], ["antigravity"])
+        self.assertEqual(result["providers"][0]["account"]["status"], "skipped")
 
     @patch("collector.all_providers.collect_claude")
     @patch("collector.all_providers.collect_codex")
@@ -26,13 +38,11 @@ class ProviderSelectionTests(unittest.TestCase):
         codex.assert_not_called()
         claude.assert_not_called()
 
-    @patch("collector.all_providers.collect_claude")
-    @patch("collector.all_providers.collect_codex")
+    @patch("collector.all_providers.resolve_antigravity", return_value=None)
     @patch("collector.all_providers.resolve_codex", return_value=None)
     @patch("collector.all_providers.resolve_claude", return_value=None)
-    def test_saved_provider_data_does_not_make_an_uninstalled_cli_visible(self, _resolve_claude, _resolve_codex, codex, claude):
-        result = collect(skip_remote=True, enabled={"codex", "claude"})
+    def test_saved_provider_data_does_not_make_an_uninstalled_cli_visible(self, _claude, _codex, _agy):
+        result = collect(skip_remote=True)
 
         self.assertEqual(result["providers"], [])
-        codex.assert_not_called()
-        claude.assert_not_called()
+        self.assertFalse(any(result["availableProviders"].values()))

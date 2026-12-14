@@ -2,7 +2,7 @@
   "KPlugin": {
     "Authors": [{ "Name": "Dean Perry" }],
     "Category": "System Information",
-    "Description": "Monitor Codex and Claude Code usage limits and local token activity in Plasma.",
+    "Description": "Monitor Codex, Claude Code, and Google Antigravity usage limits in Plasma.",
     "Icon": "utilities-terminal",
     "Id": "com.github.d34ndev.aiusage",
     "Name": "AI Usage",

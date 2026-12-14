@@ -1,8 +1,8 @@
 # AI Usage
 
-A Plasma 6 widget for monitoring AI coding-agent usage. It shows subscription
-allowances, reset times, local token activity, and model totals for Codex and
-Claude Code.
+A Plasma 6 widget for monitoring Codex, Claude Code, and Google Antigravity
+allowances and reset times. It also shows local token activity and model
+totals for Codex and Claude Code.
 
 Install **AI Usage** from the [KDE Store](https://store.kde.org/p/2370275/).
 
@@ -17,6 +17,7 @@ Install **AI Usage** from the [KDE Store](https://store.kde.org/p/2370275/).
 
 - Codex subscription usage windows and reset times via `codex app-server`
 - Claude Code subscription windows and usage-credit spend
+- Google Antigravity five-hour and weekly quotas by model group
 - Seven-day local token activity with prompt and session counts
 - Token totals grouped by model
 - Separate provider gauges and configurable refresh interval
@@ -25,7 +26,7 @@ Install **AI Usage** from the [KDE Store](https://store.kde.org/p/2370275/).
 
 - KDE Plasma 6
 - Python 3
-- Codex CLI and/or Claude Code, installed and authenticated
+- At least one authenticated CLI from Codex, Claude Code, or Google Antigravity
 
 The providers are optional: enable only the tools you use. The collector uses
 only Python's standard library and stores no credentials.
@@ -36,10 +37,28 @@ Local statistics are calculated from Codex session records under `CODEX_HOME`
 seven-day window as the activity chart, while limits and account activity
 come from each provider's service.
 
+### Google Antigravity
+
+Install [Antigravity CLI](https://antigravity.google/docs/getting-started/)
+v1.5.22 or newer and sign in with your Google account. The widget calls
+[`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/)
+and leaves authentication to the CLI. Gemini API key sign-in does not
+support this command. Set `AGY_BIN` to the executable's absolute path before
+starting Plasma if `agy` is outside the desktop session's `PATH` and
+`~/.local/bin`.
+
+The popup shows the percentage **used** for each model group and window,
+with reset times when available. The panel defaults to the highest percentage
+used. In **Configure AI Usage…**, you can pin a specific Gemini or Claude and
+GPT allowance. The gauge displays a dash if that allowance is unavailable.
+The widget skips count-only quotas and hides local token charts because
+`agy usage` does not provide token history.
+
 ## Try the collector
 
 ```sh
 ./bin/ai-usage | python3 -m json.tool
+./bin/ai-usage --provider antigravity --pretty
 ```
 
 The collectors use only the Python standard library. Codex authentication stays
@@ -73,7 +92,7 @@ install locations. If Codex is installed somewhere unusual, set `CODEX_BIN` to
 its absolute path before starting Plasma.
 
 Right-click the widget and open **Configure AI Usage…** to enable or disable
-Codex and Claude Code independently, or to change the refresh interval.
+providers independently, choose panel allowances, or change the refresh interval.
 
 For development, run:
 

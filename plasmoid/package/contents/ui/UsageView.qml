@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.plasma.extras as PlasmaExtras
-import "ProviderTheme.js" as ProviderTheme
 import "ProviderLimits.js" as ProviderLimits
 
 PlasmaExtras.Representation {
@@ -31,10 +30,11 @@ PlasmaExtras.Representation {
     implicitHeight: Math.max(Kirigami.Units.gridUnit * 18,
         Math.min(Kirigami.Units.gridUnit * 32, settledContentHeight))
 
-    readonly property color accentColor: ProviderTheme.accentColor(record ? record.provider.id : "")
-    readonly property var today: record && record.localActivity.daily.length
+    readonly property color accentColor: Kirigami.Theme.highlightColor
+    readonly property bool hasLocalActivity: !!record && record.localActivity.daily.length > 0
+    readonly property var today: hasLocalActivity
         ? record.localActivity.daily[record.localActivity.daily.length - 1] : ({ tokens: 0 })
-    readonly property real maxDailyTokens: record && record.localActivity.daily.length
+    readonly property real maxDailyTokens: hasLocalActivity
         ? Math.max(1, ...record.localActivity.daily.map(day => day.tokens))
         : 1
 
@@ -113,7 +113,7 @@ PlasmaExtras.Representation {
                 }
                 Item { Layout.fillWidth: true }
                 ColumnLayout {
-                    visible: !!view.record
+                    visible: view.hasLocalActivity
                     Layout.alignment: Qt.AlignRight
                     spacing: 0
                     PlasmaExtras.Heading {
@@ -166,10 +166,13 @@ PlasmaExtras.Representation {
                                 PlasmaComponents.Label {
                                     readonly property var providerLimit: ProviderLimits.selectedLimit(
                                         modelData, view.gaugeLimitPreferences[modelData.provider.id] || 0)
+                                    readonly property string name: modelData.provider.shortName || modelData.provider.name
                                     Layout.fillWidth: true
-                                    text: providerLimit
-                                        ? i18n("%1 · %2%", modelData.provider.name, Math.round(providerLimit.usedPercent))
-                                        : modelData.provider.name
+                                    text: !providerLimit ? name : view.providers.length > 2
+                                        ? i18n("%1\n%2%", name, Math.round(providerLimit.usedPercent))
+                                        : i18n("%1 · %2%", name, Math.round(providerLimit.usedPercent))
+                                    horizontalAlignment: view.providers.length > 2 ? Text.AlignHCenter : Text.AlignLeft
+                                    elide: Text.ElideRight
                                     font.weight: index === view.selectedIndex ? Font.DemiBold : Font.Normal
                                 }
                             }
@@ -194,60 +197,66 @@ PlasmaExtras.Representation {
                 }
             }
 
-            ColumnLayout {
-                visible: view.record && view.record.account.limits.length > 0
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-                PlasmaExtras.Heading { text: i18n("Allowance"); level: 3 }
-                RowLayout {
+            Repeater {
+                model: ProviderLimits.allowanceRows(view.record ? view.record.account.limits : [])
+                delegate: ColumnLayout {
+                    id: allowanceRow
+                    required property var modelData
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
-                    Repeater {
-                        model: view.record ? view.record.account.limits : []
-                        delegate: Rectangle {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            implicitHeight: limitContent.implicitHeight + Kirigami.Units.largeSpacing * 2
-                            radius: Kirigami.Units.cornerRadius
-                            color: Kirigami.Theme.alternateBackgroundColor
-                            ColumnLayout {
-                                id: limitContent
-                                anchors.fill: parent
-                                anchors.margins: Kirigami.Units.largeSpacing
-                                spacing: Kirigami.Units.smallSpacing / 2
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: Kirigami.Units.smallSpacing
+                    PlasmaExtras.Heading { text: allowanceRow.modelData.name || i18n("Allowance"); level: 3 }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+                        Repeater {
+                            model: allowanceRow.modelData.limits
+                            delegate: Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                Layout.fillHeight: true
+                                implicitHeight: limitContent.implicitHeight + Kirigami.Units.largeSpacing * 2
+                                radius: Kirigami.Units.cornerRadius
+                                color: Kirigami.Theme.alternateBackgroundColor
+                                ColumnLayout {
+                                    id: limitContent
+                                    anchors.fill: parent
+                                    anchors.margins: Kirigami.Units.largeSpacing
+                                    spacing: Kirigami.Units.smallSpacing / 2
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: Kirigami.Units.smallSpacing
+                                        PlasmaComponents.Label {
+                                            Layout.fillWidth: true
+                                            text: modelData.windowLabel || modelData.label
+                                            font.weight: Font.DemiBold
+                                            elide: Text.ElideRight
+                                        }
+                                        PlasmaComponents.Label {
+                                            text: Math.round(modelData.usedPercent) + "%"
+                                            font.weight: Font.DemiBold
+                                            color: view.limitColor(modelData.usedPercent)
+                                        }
+                                    }
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: 6
+                                        radius: height / 2
+                                        color: view.faded(Kirigami.Theme.textColor, 0.14)
+                                        Rectangle {
+                                            width: parent.width * Math.min(100, Math.max(0, modelData.usedPercent)) / 100
+                                            height: parent.height
+                                            radius: height / 2
+                                            color: view.limitColor(modelData.usedPercent)
+                                        }
+                                    }
                                     PlasmaComponents.Label {
                                         Layout.fillWidth: true
-                                        text: modelData.label
-                                        font.weight: Font.DemiBold
+                                        text: modelData.detail || view.resetLabel(modelData.resetsAt)
+                                        color: Kirigami.Theme.disabledTextColor
+                                        font: Kirigami.Theme.smallFont
                                         elide: Text.ElideRight
                                     }
-                                    PlasmaComponents.Label {
-                                        text: Math.round(modelData.usedPercent) + "%"
-                                        font.weight: Font.DemiBold
-                                        color: view.limitColor(modelData.usedPercent)
-                                    }
-                                }
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    implicitHeight: 6
-                                    radius: height / 2
-                                    color: view.faded(Kirigami.Theme.textColor, 0.14)
-                                    Rectangle {
-                                        width: parent.width * Math.min(100, Math.max(0, modelData.usedPercent)) / 100
-                                        height: parent.height
-                                        radius: height / 2
-                                        color: view.limitColor(modelData.usedPercent)
-                                    }
-                                }
-                                PlasmaComponents.Label {
-                                    Layout.fillWidth: true
-                                    text: modelData.detail || view.resetLabel(modelData.resetsAt)
-                                    color: Kirigami.Theme.disabledTextColor
-                                    font: Kirigami.Theme.smallFont
-                                    elide: Text.ElideRight
                                 }
                             }
                         }
@@ -256,17 +265,16 @@ PlasmaExtras.Representation {
             }
 
             ColumnLayout {
-                visible: !!view.record
+                visible: view.hasLocalActivity
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
                 RowLayout {
                     Layout.fillWidth: true
                     PlasmaExtras.Heading { Layout.fillWidth: true; text: i18n("Last 7 days"); level: 3 }
                     PlasmaComponents.Label {
-                        visible: !!view.record
                         text: i18n("%1 prompts · %2 sessions",
-                            view.compactNumber(view.record.localActivity.totals.prompts),
-                            view.compactNumber(view.record.localActivity.totals.sessions))
+                            view.compactNumber(view.record?.localActivity.totals.prompts),
+                            view.compactNumber(view.record?.localActivity.totals.sessions))
                         color: Kirigami.Theme.disabledTextColor
                         font: Kirigami.Theme.smallFont
                     }
@@ -329,7 +337,7 @@ PlasmaExtras.Representation {
             }
 
             ColumnLayout {
-                visible: !!view.record
+                visible: !!view.record && view.record.localActivity.models.length > 0
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
                 PlasmaExtras.Heading { text: i18n("Models"); level: 3 }
